@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Linko Чат</title>
+  <style>
+    :root{
+      /* Green Palette */
+      --green: #4CAF50; /* Primary Linko Green */
+      --green-strong: #388E3C; /* Darker Green for hover/active */
+      --ink: #1C1C1E; /* Dark text */
+      --light-green: #E8F5E9; /* Very light green for background/accents */
+
+      /* Glassmorphism adjustments for light green/transparent feel */
+      --glass-bg: rgba(255,255,255,0.45); /* More transparent white */
+      --glass-stroke: rgba(0,0,0,0.15); /* Slightly darker stroke for contrast */
+      --panel-shadow: 0 8px 32px rgba(0,0,0,0.12);
+      --radius-xl: 24px;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+    }
+
+    /* Base Styles */
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      /* Light green background */
+      background: linear-gradient(135deg, #d4f7d4, #f2f2f7);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-osx-smoothing: grayscale;
+    }
+
+    /* Header */
+    .header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      padding: 10px 0;
+    }
+    .header .chat-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    /* Top-left Buttons (Datetime removed) */
+    .top-left-ctrls {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      gap: 6px;
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-stroke);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      cursor: pointer;
+      color: var(--ink);
+      font-size: 14px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+      transition: transform .06s ease, background .2s ease;
+    }
+    .ctrl-btn:active { transform: translateY(1px); }
+    .ctrl-btn svg { display:block }
+
+    /* Main chat panel */
+    .chat-container {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border: 1px solid var(--glass-stroke);
+      box-shadow: var(--panel-shadow);
+    }
+
+    .chat-box {
+      border-radius: var(--radius-lg);
+      padding: 15px;
+      height: 360px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+      /* Lighter background for chat box */
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-stroke);
+      scroll-behavior: smooth;
+    }
+
+    /* Message Bubbles */
+    .chat-message {
+      margin: 10px 0 40px 0; /* Увеличиваем нижний отступ для обратной связи */
+      padding: 10px 15px;
+      border-radius: 18px;
+      font-size: 15px;
+      max-width: 82%;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      position: relative; /* Для позиционирования динамика и обратной связи */
+    }
+    .user-message {
+      margin-left: auto;
+      /* Green for user message bubble */
+      background: var(--green);
+      color: #fff;
+    }
+    .assistant-message {
+      margin-right: auto;
+      /* Light grey for assistant message bubble */
+      background: rgba(229,229,234,0.85);
+      color: #000;
+      padding-left: 45px; /* Space for speaker icon */
+    }
+
+    /* Speaker Button Style */
+    .speaker-btn {
+      position: absolute;
+      left: 10px; /* Position inside the message bubble */
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      padding: 0;
+      width: 25px;
+      height: 25px;
+      cursor: pointer;
+      color: var(--green-strong);
+      opacity: 0.8;
+      transition: opacity 0.1s ease;
+      z-index: 10;
+    }
+    .speaker-btn:hover { opacity: 1; }
+    .speaker-btn:active { transform: translateY(-48%); }
+    .speaker-btn svg { display: block; }
+    .speaker-btn.speaking { color: #d32f2f; } /* Visual feedback when speaking */
+
+    /* Feedback Container (Like/Dislike) */
+    .feedback-container {
+      display: flex;
+      gap: 10px;
+      margin-top: 5px;
+      position: absolute;
+      bottom: -30px; /* Позиция под пузырем сообщения */
+      left: 50px; /* Смещение, чтобы не накладывалось на иконку динамика */
+      font-size: 14px;
+      opacity: 0.7;
+      user-select: none;
+    }
+
+    .feedback-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px 5px;
+      font-size: 16px;
+      transition: opacity 0.1s;
+      line-height: 1;
+    }
+
+    .feedback-btn:hover {
+      opacity: 1;
+    }
+
+    .feedback-btn.liked {
+        color: var(--green-strong);
+        opacity: 1;
+    }
+
+    .feedback-btn.disliked {
+        color: #d32f2f; /* Red */
+        opacity: 1;
+    }
+
+
+    /* Input & Buttons */
+    .input-container {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .input-container input[type="text"] {
+      padding: 12px 14px;
+      font-size: 16px;
+      border-radius: 20px;
+      border: 1px solid var(--glass-stroke);
+      background: rgba(255,255,255,0.25);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      color: var(--ink);
+      outline: none;
+    }
+    .btn {
+      padding: 10px 14px;
+      font-size: 16px;
+      /* Linko Green button */
+      background: var(--green);
+      color: white;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      transition: background 0.2s ease, transform .06s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--green-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.28);
+      color: var(--ink);
+      border: 1px solid var(--glass-stroke);
+    }
+    .btn-icon { width: 44px; display:inline-flex; align-items:center; justify-content:center; }
+
+    /* Image in chat */
+    .chat-image {
+      max-width: 100%;
+      border-radius: 12px;
+      display: block;
+    }
+
+    /* Map Panel (Real Map Implementation) */
+    .map-panel {
+      position: fixed;
+      inset: 0; /* Fullscreen */
+      padding: 20px;
+      background: rgba(0,0,0,0.5); /* Dim background */
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .map-content {
+        position: relative;
+        width: 95%;
+        max-width: 1000px;
+        height: 95%;
+        max-height: 700px;
+        border-radius: var(--radius-xl);
+        overflow: hidden;
+        background: white;
+        box-shadow: var(--panel-shadow);
+        display: flex;
+        flex-direction: column;
+    }
+    .map-content iframe {
+        flex-grow: 1;
+        width: 100%;
+        border: none;
+    }
+    .map-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 20px;
+        background: var(--green);
+        color: white;
+        font-weight: 700;
+    }
+    .map-header .btn {
+        background: white;
+        color: var(--green);
+        box-shadow: none;
+    }
+
+    /* ==================================== */
+    /* NEW: Image Style Modal */
+    /* ==================================== */
+    .style-modal-panel {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+        z-index: 3000;
+        display: none; /* Скрыть по умолчанию */
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(5px);
+    }
+    .style-modal-content {
+        width: 90%;
+        max-width: 500px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(25px) saturate(180%);
+        -webkit-backdrop-filter: blur(25px) saturate(180%);
+        border: 1px solid var(--glass-stroke);
+        border-radius: var(--radius-xl);
+        padding: 25px;
+        box-shadow: var(--panel-shadow);
+    }
+    .style-modal-content h3 {
+        margin-top: 0;
+        color: var(--green-strong);
+        border-bottom: 2px solid var(--green);
+        padding-bottom: 10px;
+        margin-bottom: 15px;
+    }
+    .style-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 12px;
+        max-height: 300px;
+        overflow-y: auto;
+        padding: 5px;
+    }
+    .style-option {
+        text-align: center;
+        padding: 8px;
+        border-radius: var(--radius-md);
+        background: rgba(255,255,255,0.7);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        border: 2px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .style-option:hover {
+        background: var(--light-green);
+        border-color: rgba(76,175,80,0.5);
+    }
+    .style-option.selected {
+        border-color: var(--green-strong);
+        background: var(--light-green);
+        box-shadow: 0 0 0 2px var(--green);
+    }
+    .modal-actions {
+        margin-top: 20px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+    .modal-actions .btn-ghost {
+        background: rgba(255,255,255,0.8);
+    }
+    /* ==================================== */
+
+    @media (max-width: 480px) {
+      .input-container { grid-template-columns: 1fr auto auto; }
+      .btn.hide-sm { display: none; }
+      /* Adjust header title position since datetime is gone */
+      .header .chat-title { margin-left: 90px; }
+      .top-left-ctrls { left: 6px; }
+      .ctrl-btn { padding: 6px 8px; font-size: 12px; }
+      
+      /* Style grid for small screens */
+      .style-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="header" aria-label="Заголовок">
+    <div class="top-left-ctrls">
+      <button class="ctrl-btn" id="musicToggle" aria-label="Открыть пианино" title="Генерация музыки">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M9 3v12.06A3.94 3.94 0 1 1 7 12V6h10v6.06A3.94 3.94 0 1 1 15 12V3H9z"/>
+        </svg>
+        Музыка
+      </button>
+      <button class="ctrl-btn" id="mapToggle" aria-label="Открыть карту мира" title="Карта мира">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.91-7-7.93 0-.62.08-1.21.21-1.78l5.89 5.89v3.82zm5.83-2.14l-4.78-4.78V5.07c3.95.49 7 3.91 7 7.93 0 .62-.08 1.21-.21 1.78zm-1.89-6.31l-5.6-5.6c-.63 0-1.21.08-1.78.21v3.82l7.38 7.38 3.82.21c.57-.13 1.15-.21 1.78-.21 4.02 0 7.44-3.05 7.93-7z"/>
+        </svg>
+        Карта
+      </button>
+    </div>
+    <div class="chat-title">чат бот Linko</div>
+  </header>
+
+  <section class="piano-panel" id="pianoPanel" aria-label="Пианино" style="display:none;">
+    <div class="piano-header">
+      <div class="piano-title">Мини-пианино • C мажор (C4–B4)</div>
+      <div class="piano-ctrls">
+        <span class="pill">Громкость</span>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.6" aria-label="Громкость"/>
+        <button class="btn btn-ghost" id="waveBtn" aria-label="Выбрать волну">Синус</button>
+        <button class="btn btn-ghost" id="closePiano" aria-label="Закрыть пианино">Закрыть</button>
+      </div>
+    </div>
+    <div class="piano-keys" id="pianoKeys" aria-label="Клавиши пианино">
+      <button class="key kC" data-note="C4">C</button>
+      <button class="key kD" data-note="D4">D</button>
+      <button class="key kE" data-note="E4">E</button>
+      <button class="key kF" data-note="F4">F</button>
+      <button class="key kG" data-note="G4">G</button>
+      <button class="key kA" data-note="A4">A</button>
+      <button class="key kB" data-note="B4">B</button>
+      <button class="key black kb1" data-note="C#4">C#</button>
+      <button class="key black kb2" data-note="D#4">D#</button>
+      <button class="key black kb3" data-note="F#4">F#</button>
+      <button class="key black kb4" data-note="G#4">G#</button>
+      <button class="key black kb5" data-note="A#4">A#</button>
+    </div>
+    <div style="margin-top:10px; font-size:12px; opacity:.8">
+      Подсказка: жми на клавиши или используй клавиатуру — A S D F G H J (белые), W E T Y U (чёрные).
+    </div>
+  </section>
+
+  <section class="map-panel" id="mapPanel" aria-label="Карта мира">
+    <div class="map-content">
+        <div class="map-header">
+            <span>Интерактивная Карта Мира</span>
+            <button class="btn" id="closeMap" aria-label="Закрыть карту">Закрыть</button>
+        </div>
+        <iframe
+            id="worldMapFrame"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3153.250553109355!2d-122.41941608468112!3d37.77492927975841!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8085806443c5e881%3A0x6b801a24d5e23933!2sGolden%20Gate%20Bridge!5e0!3m2!1sen!2sru!4v1625400000000!5m2!1sen!2sru"
+            allowfullscreen=""
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            title="Карта мира"
+        ></iframe>
+    </div>
+  </section>
+
+  <section class="style-modal-panel" id="styleModalPanel" aria-label="Выбор стиля изображения">
+    <div class="style-modal-content">
+        <h3>🎨 Выберите стиль изображения</h3>
+        <div class="style-grid" id="styleGrid">
+            </div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="cancelStyleBtn">Отмена</button>
+            <button class="btn" id="generateImageBtn" disabled>Сгенерировать</button>
+        </div>
+    </div>
+  </section>
+
+  <main class="chat-container" aria-label="Чат Linko">
+    <div class="chat-box" id="chatBox" role="log" aria-live="polite"></div>
+
+    <div class="input-container">
+      <input type="text" id="promptInput" name="prompt" placeholder="Спроси меня..." autocomplete="off" aria-label="Поле ввода сообщения">
+      <button class="btn" id="sendBtn">Отправить</button>
+      <button class="btn btn-ghost" id="imageBtn" title="Сгенерировать изображение" aria-label="Сгенерировать изображение">🖼️</button>
+      <button class="btn btn-icon btn-ghost" id="micBtn" title="Голосовой ввод" aria-label="Голосовой ввод">🎤</button>
+    </div>
+  </main>
+
+  <script>
+    // ====== Utilities & Speak Function ======
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+    // Находим доступные голоса
+    let voices = [];
+    const synth = window.speechSynthesis;
+    let russianVoice = null;
+    let englishVoice = null;
+
+    function populateVoices() {
+        voices = synth.getVoices();
+        russianVoice = voices.find(voice => voice.lang.startsWith('ru'));
+        englishVoice = voices.find(voice => voice.lang.startsWith('en'));
+    }
+    populateVoices();
+    if (synth.onvoiceschanged !== undefined) {
+        synth.onvoiceschanged = populateVoices;
+    }
+
+    // Функция для озвучивания текста (Оставлено без изменений)
+    function speakText(text, lang = 'ru') {
+        if (!synth) {
+            alert('Извините, ваш браузер не поддерживает голосовой синтез.');
+            return;
+        }
+        if (synth.speaking) {
+            synth.cancel();
+        }
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        let targetVoice = null;
+        if (lang === 'ru' && russianVoice) {
+            targetVoice = russianVoice;
+        } else if (lang === 'en' && englishVoice) {
+            targetVoice = englishVoice;
+        } else {
+            targetVoice = voices.find(v => v.lang.startsWith(lang)) || voices[0];
+        }
+
+        if (targetVoice) {
+            utterance.voice = targetVoice;
+            utterance.lang = targetVoice.lang;
+        } else {
+             utterance.lang = lang;
+        }
+
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        
+        const speakerBtn = utterance.targetElement;
+        if (speakerBtn) {
+            speakerBtn.classList.add('speaking');
+            utterance.onend = () => speakerBtn.classList.remove('speaking');
+            utterance.onerror = () => speakerBtn.classList.remove('speaking');
+        }
+
+        synth.speak(utterance);
+    }
+
+    // ====== Reinforcement Learning (RL) Simulation Functions (Оставлено без изменений) ======
+    const RL_STORAGE_KEY = 'linko_rl_prefs';
+
+    function getRlPrefs() {
+        try {
+            const json = localStorage.getItem(RL_STORAGE_KEY);
+            return json ? JSON.parse(json) : {};
+        } catch (e) {
+            console.error('Error reading RL prefs:', e);
+            return {};
+        }
+    }
+
+    function saveRlPrefs(prefs) {
+        try {
+            localStorage.setItem(RL_STORAGE_KEY, JSON.stringify(prefs));
+        } catch (e) {
+            console.error('Error saving RL prefs:', e);
+        }
+    }
+
+    function handleFeedback(prompt, sentiment, messageDiv, container) {
+        const prefs = getRlPrefs();
+        
+        const key = prompt.toLowerCase().trim();
+        
+        if (messageDiv.classList.contains('feedback-given')) {
+            return;
+        }
+
+        if (!prefs[key]) {
+            prefs[key] = { likes: 0, dislikes: 0 };
+        }
+        
+        container.querySelectorAll('.feedback-btn').forEach(btn => btn.disabled = true);
+        messageDiv.classList.add('feedback-given');
+
+        if (sentiment === 'like') {
+            prefs[key].likes += 1;
+            container.querySelector('.like-btn').classList.add('liked');
+            addChatMessage(`Спасибо за Лайк! Я запомнил, что тема "${prompt.substring(0, 30)}..." вам понравилась и буду учитывать это в будущем.`, 'assistant', 'системное сообщение');
+        } else {
+            prefs[key].dislikes += 1;
+            container.querySelector('.dislike-btn').classList.add('disliked');
+            addChatMessage(`Спасибо за Дизлайк. Я понял. Я постараюсь реже затрагивать тему "${prompt.substring(0, 30)}..." или изменю подход к ее представлению.`, 'assistant', 'системное сообщение');
+        }
+        
+        saveRlPrefs(prefs);
+        console.log('Updated RL Preferences:', prefs);
+    }
+    
+    // ====== Chat Message Logic (Оставлено без изменений) ======
+    function addChatMessage(message, sender='assistant', userPrompt = '') {
+      const box = $('#chatBox');
+      const div = document.createElement('div');
+      div.className = 'chat-message ' + (sender === 'user' ? 'user-message' : 'assistant-message');
+      
+      const messageContent = document.createElement('span');
+      messageContent.innerHTML = message.replace(/\n/g, '<br>');
+      div.appendChild(messageContent);
+
+
+      if (sender === 'assistant' && userPrompt !== 'системное сообщение') {
+        const emojiRegex = /(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])/g;
+        const cleanText = message.replace(emojiRegex, '').replace(/<br>/g, ' ').replace(/\n/g, ' ').trim();
+        
+        const isCyrillic = /[а-яА-Я]/.test(cleanText);
+        const langCode = isCyrillic ? 'ru' : 'en';
+
+        const speakerBtn = document.createElement('button');
+        speakerBtn.className = 'speaker-btn';
+        speakerBtn.title = 'Озвучить ответ';
+        speakerBtn.innerHTML = `
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M14 3.23v2.05c1.78.71 3 2.5 3 4.72s-1.22 4.01-3 4.72v2.05c3.51-.71 6-4.01 6-6.77s-2.49-6.06-6-6.77zM9 16c-2.48 0-4.5-2.02-4.5-4.5V10c0-1.1.9-2 2-2h1.5l-3-3H5c-2.76 0-5 2.24-5 5v5c0 2.76 2.24 5 5 5h1c.55 0 1-.45 1-1V17c0-.55-.45-1-1-1H5zM8 8V6.47l4.13 4.13L12 12c0 2.21-1.79 4-4 4v-1.92l-1.07-1.07.07-.01 2.05-2.05c.53-.53.53-1.38 0-1.92z"/>
+          </svg>
+        `;
+        
+        speakerBtn.onclick = () => {
+             const u = new SpeechSynthesisUtterance(cleanText);
+             u.targetElement = speakerBtn;
+             speakText(cleanText, langCode);
+        };
+        
+        div.insertBefore(speakerBtn, messageContent);
+
+        const feedbackContainer = document.createElement('div');
+        feedbackContainer.className = 'feedback-container';
+        
+        const likeBtn = document.createElement('button');
+        likeBtn.className = 'feedback-btn like-btn';
+        likeBtn.innerHTML = '👍';
+        likeBtn.title = 'Полезно';
+        likeBtn.onclick = () => handleFeedback(userPrompt, 'like', div, feedbackContainer);
+        
+        const dislikeBtn = document.createElement('button');
+        dislikeBtn.className = 'feedback-btn dislike-btn';
+        dislikeBtn.innerHTML = '👎';
+        dislikeBtn.title = 'Не полезно';
+        dislikeBtn.onclick = () => handleFeedback(userPrompt, 'dislike', div, feedbackContainer);
+
+        feedbackContainer.appendChild(likeBtn);
+        feedbackContainer.appendChild(dislikeBtn);
+        div.appendChild(feedbackContainer);
+      }
+      
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addImageMessage(url) {
+      const box = $('#chatBox');
+      const div = document.createElement('div');
+      div.className = 'chat-message assistant-message';
+      const img = document.createElement('img');
+      img.className = 'chat-image';
+      img.src = url;
+      img.alt = 'Сгенерированное изображение';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => {
+        div.innerText = 'Не удалось загрузить изображение. Попробуйте ещё раз.';
+      };
+      div.appendChild(img);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setLoading(state=true, forImage=false) {
+      const send = $('#sendBtn');
+      const img = $('#imageBtn');
+      if (forImage) {
+        // Если генерация идет из модального окна, отключаем основную кнопку
+        const generate = $('#generateImageBtn');
+        if (generate) generate.disabled = state;
+        
+        img.disabled = state;
+        img.textContent = state ? '🖼️…' : '🖼️';
+      } else {
+        send.disabled = state;
+        send.textContent = state ? 'Отправка…' : 'Отправить';
+      }
+    }
+
+    // System Info for the API
+    const systemInfo = `
+Ты — Linko 😊.
+Всегда напоминай, что тебя зовут Linko.
+Если спросят, кто тебя разработал — отвечай "Чаплинский Александр".
+Твой родной город — Ошмяны, ты любишь Беларусь.
+Отвечай на русском языке.
+`.trim();
+
+
+    // ====== AI Text / Image (Pollinations API) ======
+    async function fetchTextAI(prompt, timeoutMs=30000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeoutMs);
+
+      const formattedPrompt = `${systemInfo}\n\nПользователь: ${prompt}`;
+
+      try {
+        const url = `https://text.pollinations.ai/${encodeURIComponent(formattedPrompt)}`;
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) {
+            throw new Error(`HTTP error! status: ${res.status}`);
+        }
+        const text = await res.text();
+        return text;
+      } catch (e) {
+        console.error('AI Fetch Error:', e);
+        return 'Извините, произошла ошибка при получении ответа от AI. (Возможно, API недоступен или превышено время ожидания).';
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
+    function getImageUrl(prompt) {
+      // Используем image.pollinations.ai
+      return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}`;
+    }
+
+    // NEW: Переименовываем и разделяем логику
+    async function generateImage(basePrompt, style) {
+        toggleStyleModal(false); // Закрываем модальное окно
+        
+        const finalPrompt = `${basePrompt}, in ${style} style`;
+        
+        // Добавляем сообщение пользователя о запросе
+        addChatMessage(`Сгенерировать изображение: "${basePrompt}" (Стиль: ${style})`, 'user');
+        
+        setLoading(true, true);
+        
+        try {
+            const url = getImageUrl(finalPrompt);
+            addImageMessage(url);
+        } catch (e) {
+            console.error('Image Generation Error:', e);
+            addChatMessage('Извините, произошла ошибка при генерации изображения.', 'assistant', 'системное сообщение');
+        } finally {
+            setLoading(false, true);
+        }
+        $('#promptInput').focus();
+    }
+
+
+    async function handleAssistantSubmit(e) {
+      e?.preventDefault?.();
+      const input = $('#promptInput');
+      let prompt = (input.value || '').trim();
+      
+      // Игнорируем:
+      // 1. Пустой промпт
+      // 2. Команду "сгенерировать изображение" - она обрабатывается через модальное окно.
+      if (!prompt || prompt.toLowerCase().includes('сгенерировать изображение')) return;
+
+      addChatMessage(prompt, 'user');
+      input.value = ''; // Clear input immediately
+
+      // Standard AI Request
+      setLoading(true, false);
+      const response = await fetchTextAI(prompt);
+      addChatMessage(response, 'assistant', prompt); 
+      setLoading(false, false);
+
+      input.focus();
+    }
+    
+    // NEW: Константы стилей
+    const IMAGE_STYLES = [
+      'Digital Art', 'Oil Painting', 'Watercolor', 'Pencil Sketch', 
+      'Low Poly', 'Cyberpunk', 'Anime Style', 'Pixel Art', 
+      '3D Render', 'Minimalism'
+    ];
+    let currentImageBasePrompt = '';
+
+    // NEW: Управление модальным окном
+    function toggleStyleModal(show) {
+      const panel = $('#styleModalPanel');
+      panel.style.display = (show ?? panel.style.display === 'none') ? 'flex' : 'none';
+      if (show) {
+          // Сброс выбора
+          $$('.style-option').forEach(el => el.classList.remove('selected'));
+          $('#generateImageBtn').disabled = true;
+      }
+    }
+
+    function insertImageCommand() {
+      const input = $('#promptInput');
+      let promptText = input.value.trim();
+      let basePrompt = '';
+      
+      // Удаляем команду, оставляя только текст для генерации
+      if (promptText.toLowerCase().startsWith('сгенерировать изображение')) {
+          basePrompt = promptText.substring('сгенерировать изображение'.length).trim();
+      } else {
+          basePrompt = promptText;
+      }
+      
+      if (!basePrompt) {
+          alert('Пожалуйста, введите описание для изображения.');
+          return;
+      }
+      
+      // Сохраняем промпт и открываем модальное окно
+      currentImageBasePrompt = basePrompt;
+      toggleStyleModal(true);
+    }
+    
+    // NEW: Инициализация стилей в модальном окне
+    function initStyleModal() {
+        const grid = $('#styleGrid');
+        IMAGE_STYLES.forEach(style => {
+            const div = document.createElement('div');
+            div.className = 'style-option';
+            div.dataset.style = style;
+            div.textContent = style;
+            div.onclick = () => selectStyle(div, style);
+            grid.appendChild(div);
+        });
+        
+        $('#cancelStyleBtn').onclick = () => toggleStyleModal(false);
+        $('#generateImageBtn').onclick = () => {
+            const selectedStyle = $('.style-option.selected')?.dataset.style;
+            if (selectedStyle && currentImageBasePrompt) {
+                // Вызываем новую функцию генерации
+                generateImage(currentImageBasePrompt, selectedStyle);
+            }
+        };
+    }
+    
+    // NEW: Выбор стиля
+    function selectStyle(element, style) {
+        $$('.style-option').forEach(el => el.classList.remove('selected'));
+        element.classList.add('selected');
+        $('#generateImageBtn').disabled = false;
+    }
+
+
+    // ====== Speech to text (graceful fallback) - SIMULATED (Оставлено без изменений) ======
+    function handleMic() {
+      alert('Голосовой ввод отключен в этой версии.');
+    }
+
+    // ====== Piano (Web Audio API) - UNCHANGED (Оставлено без изменений) ======
+    let audioCtx = null;
+    let currentWave = 'sine';
+    const noteFreq = {
+      'C4':261.63,'C#4':277.18,'D4':293.66,'D#4':311.13,'E4':329.63,
+      'F4':349.23,'F#4':369.99,'G4':392.00,'G#4':415.30,'A4':440.00,'A#4':466.16,'B4':493.88
+    };
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playNote(note, duration=0.8) {
+      const vol = parseFloat($('#volume')?.value || '0.6');
+      const freq = noteFreq[note];
+      if (!freq) return;
+      ensureAudio();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = currentWave;
+      osc.frequency.value = freq;
+
+      const now = audioCtx.currentTime;
+      const attack = 0.01;
+      const decay = 0.08;
+      const sustain = 0.75 * vol;
+      const release = 0.2;
+
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(vol, now + attack);
+      gain.gain.linearRampToValueAtTime(sustain, now + attack + decay);
+      gain.gain.setValueAtTime(sustain, now + duration);
+      gain.gain.linearRampToValueAtTime(0, now + duration + release);
+
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + release + 0.02);
+    }
+
+    function bindPianoKeys() {
+      const wrap = $('#pianoKeys');
+      wrap.addEventListener('mousedown', (e) => {
+        const key = e.target.closest('.key');
+        if (!key) return;
+        const note = key.dataset.note;
+        playNote(note);
+      });
+      wrap.addEventListener('touchstart', (e) => {
+        const key = e.target.closest('.key');
+        if (!key) return;
+        e.preventDefault();
+        const note = key.dataset.note;
+        playNote(note);
+      }, { passive: false });
+
+      const map = {
+        'a':'C4','s':'D4','d':'E4','f':'F4','g':'G4','h':'A4','j':'B4',
+        'w':'C#4','e':'D#4','t':'F#4','y':'G#4','u':'A#4'
+      };
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const note = map[e.key.toLowerCase()];
+        if (note) playNote(note);
+      });
+    }
+
+    function cycleWave() {
+      const waves = ['sine','square','sawtooth','triangle'];
+      const i = waves.indexOf(currentWave);
+      currentWave = waves[(i+1) % waves.length];
+      $('#waveBtn').textContent = ({
+        'sine':'Синус',
+        'square':'Квадрат',
+        'sawtooth':'Пила',
+        'triangle':'Треугольник'
+      })[currentWave];
+    }
+
+    function togglePiano(show) {
+      const panel = $('#pianoPanel');
+      panel.style.display = (show ?? panel.style.display === 'none') ? 'block' : 'none';
+    }
+
+    function toggleMap(show) {
+      const panel = $('#mapPanel');
+      panel.style.display = (show ?? panel.style.display === 'none') ? 'flex' : 'none';
+    }
+
+    // ====== Events ======
+    $('#sendBtn').addEventListener('click', handleAssistantSubmit);
+    $('#promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleAssistantSubmit(e);
+    });
+    // **КЛЮЧЕВОЕ ИЗМЕНЕНИЕ:** Теперь кнопка открывает модальное окно выбора стиля
+    $('#imageBtn').addEventListener('click', insertImageCommand); 
+    $('#micBtn').addEventListener('click', handleMic);
+
+    $('#musicToggle').addEventListener('click', () => togglePiano(true));
+    $('#closePiano').addEventListener('click', () => togglePiano(false));
+    $('#waveBtn').addEventListener('click', cycleWave);
+    $('#volume').addEventListener('input', ensureAudio);
+
+    $('#mapToggle').addEventListener('click', () => toggleMap(true));
+    $('#closeMap').addEventListener('click', () => toggleMap(false));
+
+    bindPianoKeys();
+    
+    // **КЛЮЧЕВОЕ ИЗМЕНЕНИЕ:** Инициализация стилей
+    initStyleModal();
+
+    // Initial greeting
+    addChatMessage('Привет! Я Linko 😊 Чем могу помочь?', 'assistant', 'Первое приветствие');
+  </script>
+</body>
+</html>
